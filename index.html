@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Windows Stop Screen Demo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background-color: #0078d7;
+      color: #ffffff;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto",
+        "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .screen {
+      width: 100%;
+      min-height: 100vh;
+      background-color: #0078d7;
+      padding: 15vh 10.8vw 10vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+
+    .sad-face {
+      font-size: clamp(5.5rem, 11.4vw, 10.5rem);
+      font-weight: 300;
+      line-height: 1;
+      margin-bottom: clamp(1.25rem, 2.8vw, 2.5rem);
+      letter-spacing: -0.02em;
+    }
+
+
+    .headline {
+      font-size: clamp(1.10rem, 2vw, 1.95rem);
+      font-weight: 300;
+      line-height: 1.38;
+      max-width: clamp(20rem, 52vw, 49rem);
+      margin-bottom: clamp(1.25rem, 2.5vw, 2.3rem);
+    }
+
+    .progress {
+      font-size: clamp(1.10rem, 2vw, 1.95rem);
+      font-weight: 300;
+      line-height: 1.35;
+      margin-bottom: clamp(1.5rem, 3vw, 2.75rem);
+    }
+
+    .details {
+      display: flex;
+      align-items: stretch;
+      gap: clamp(1rem, 1.65vw, 1.5rem);
+      max-width: clamp(22rem, 58vw, 54rem);
+    }
+
+    .qr-box {
+      flex: 0 0 auto;
+      width: clamp(5.2rem, 8.2vw, 7.4rem);
+      height: clamp(5.2rem, 8.2vw, 7.4rem);
+      background-color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .info-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 0.1rem 0;
+    }
+
+    .more-info {
+      font-size: clamp(0.8rem, 1.12vw, 1.05rem);
+      font-weight: 300;
+      line-height: 1.35;
+    }
+
+    .support-info {
+      font-size: clamp(0.7rem, 0.92vw, 0.86rem);
+      font-weight: 300;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 640px) {
+      .screen {
+        padding: 10vh 8vw;
+      }
+
+      .details {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .info-text {
+        gap: 1rem;
+      }
+    }
+  </style>
+  <style>
+html, body, * {
+    cursor: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-touch-callout: none !important;
+}
+
+html, body {
+    overscroll-behavior: none !important;
+}
+</style>
+
+</head>
+<body>
+  <main class="screen" role="main" aria-label="Windows Stop Screen Mockup">
+    <div class="demo-label"></div>
+    <div class="sad-face">:(</div>
+
+    <p class="headline">
+      Your PC has been compromised. System access has been restricted to prevent further data exposure. Your device is now under security lockdown. Do not attempt to bypass the security lockdown. Please contact Support for assistance.
+    </p>
+
+    <p class="progress">Microsoft Support number: 9876543210</p>
+
+    <div class="details">
+      <div class="qr-box" id="qr-container" aria-label="QR code to open the phone dialer with 9876543210 prefilled"></div>
+      <div class="info-text">
+        <p class="more-info">
+          For more information, about the issue and possible fixes, please contact Microsoft Support at 9876543210.
+        </p>
+        <div class="support-info">
+          <p>if you call a support person, give them this info:</p>
+          <p>Stop code: ATTEMPTED_WRITE_TO_READONLY_MEMORY</p>
+          <P>What failed: FLTMGR.SYS</P>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function renderQrCode() {
+      const text = "tel:9876543210";      const bytes = Array.from(new TextEncoder().encode(text));
+
+      // GF(256) tables with primitive polynomial 0x11d
+      const EXP = new Uint8Array(512);
+      const LOG = new Uint8Array(256);
+      let v = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = v;
+        LOG[v] = i;
+        v <<= 1;
+        if (v & 0x100) v ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]]);
+
+      const rsGen = (n) => {
+        let g = [1];
+        for (let i = 0; i < n; i++) {
+          const ng = new Array(g.length + 1).fill(0);
+          for (let j = 0; j < g.length; j++) {
+            ng[j] ^= g[j];
+            ng[j + 1] ^= gfMul(g[j], EXP[i]);
+          }
+          g = ng;
+        }
+        return g;
+      };
+
+      const rsEncode = (data, ecLen) => {
+        const g = rsGen(ecLen);
+        const res = data.concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const coef = res[i];
+          if (coef !== 0) {
+            for (let j = 1; j < g.length; j++) {
+              res[i + j] ^= gfMul(g[j], coef);
+            }
+          }
+        }
+        return res.slice(data.length);
+      };
+
+      // QR Version 3-M: 29x29, 44 data codewords, 26 EC codewords, 7 remainder bits
+      const bits = [];
+      const pushBits = (val, n) => {
+        for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+
+      pushBits(0b0100, 4); // Byte mode
+      pushBits(bytes.length, 8);
+      for (const b of bytes) pushBits(b, 8);
+      pushBits(0, Math.min(4, 44 * 8 - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const pad = [0xec, 0x11];
+      let padIdx = 0;
+      while (bits.length < 44 * 8) {
+        pushBits(pad[padIdx % 2], 8);
+        padIdx++;
+      }
+
+      const dataCw = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let cw = 0;
+        for (let j = 0; j < 8; j++) cw = (cw << 1) | bits[i + j];
+        dataCw.push(cw);
+      }
+
+      const ecCw = rsEncode(dataCw, 26);
+      const allCw = dataCw.concat(ecCw);
+      const allBits = [];
+      for (const cw of allCw) {
+        for (let i = 7; i >= 0; i--) allBits.push((cw >> i) & 1);
+      }
+      for (let i = 0; i < 7; i++) allBits.push(0);
+
+      const N = 29;
+      const grid = Array.from({ length: N }, () => new Array(N).fill(0));
+      const reserved = Array.from({ length: N }, () => new Array(N).fill(false));
+
+      const setMod = (r, c, val, res = true) => {
+        grid[r][c] = val;
+        if (res) reserved[r][c] = true;
+      };
+
+      const placeFinder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const r = r0 + dr;
+            const c = c0 + dc;
+            if (r >= 0 && r < N && c >= 0 && c < N) {
+              const val =
+                dr >= 0 &&
+                dr <= 6 &&
+                dc >= 0 &&
+                dc <= 6 &&
+                (dr === 0 ||
+                  dr === 6 ||
+                  dc === 0 ||
+                  dc === 6 ||
+                  (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4))
+                  ? 1
+                  : 0;
+              setMod(r, c, val);
+            }
+          }
+        }
+      };
+
+      placeFinder(0, 0);
+      placeFinder(0, N - 7);
+      placeFinder(N - 7, 0);
+
+      // Alignment pattern at (22, 22)
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          const val =
+            Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0)
+              ? 1
+              : 0;
+          setMod(22 + dr, 22 + dc, val);
+        }
+      }
+
+      // Timing patterns
+      for (let i = 8; i < N - 8; i++) {
+        setMod(6, i, i % 2 === 0 ? 1 : 0);
+        setMod(i, 6, i % 2 === 0 ? 1 : 0);
+      }
+
+      // Dark module & reserve format info
+      setMod(4 * 3 + 9, 8, 1);
+      for (let i = 0; i < 9; i++) {
+        reserved[8][i] = true;
+        reserved[i][8] = true;
+      }
+      for (let i = 0; i < 8; i++) {
+        reserved[8][N - 1 - i] = true;
+        reserved[N - 1 - i][8] = true;
+      }
+
+      // Place data bits
+      let bIdx = 0;
+      let up = true;
+      let col = N - 1;
+      while (col > 0) {
+        if (col === 6) col--;
+        for (let step = 0; step < N; step++) {
+          const r = up ? N - 1 - step : step;
+          for (const dc of [0, -1]) {
+            const c = col + dc;
+            if (!reserved[r][c]) {
+              grid[r][c] = bIdx < allBits.length ? allBits[bIdx++] : 0;
+            }
+          }
+        }
+        up = !up;
+        col -= 2;
+      }
+
+      const applyMask = (m) => {
+        const g = grid.map((row) => row.slice());
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            if (!reserved[r][c]) {
+              let cond = false;
+              if (m === 0) cond = (r + c) % 2 === 0;
+              else if (m === 1) cond = r % 2 === 0;
+              else if (m === 2) cond = c % 3 === 0;
+              else if (m === 3) cond = (r + c) % 3 === 0;
+              else if (m === 4) cond = (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+              else if (m === 5) cond = ((r * c) % 2) + ((r * c) % 3) === 0;
+              else if (m === 6) cond = (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+              else if (m === 7) cond = (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+              if (cond) g[r][c] ^= 1;
+            }
+          }
+        }
+
+        // Format info for ECC M (00) + mask m
+        const fmtData = (0b00 << 3) | m;
+        let d = fmtData << 10;
+        const gen = 0b10100110111;
+        for (let i = 14; i >= 10; i--) {
+          if ((d >> i) & 1) d ^= gen << (i - 10);
+        }
+        const fmt = ((fmtData << 10) | d) ^ 0b101010000010010;
+
+        for (let i = 0; i < 6; i++) g[8][i] = (fmt >> (14 - i)) & 1;
+        g[8][7] = (fmt >> 8) & 1;
+        g[8][8] = (fmt >> 7) & 1;
+        g[7][8] = (fmt >> 6) & 1;
+        for (let i = 0; i < 6; i++) g[i][8] = (fmt >> i) & 1;
+
+        for (let i = 0; i < 7; i++) g[N - 1 - i][8] = (fmt >> (14 - i)) & 1;
+        for (let i = 0; i < 8; i++) g[8][N - 8 + i] = (fmt >> (7 - i)) & 1;
+
+        return g;
+      };
+
+      const penalty = (g) => {
+        let score = 0;
+        for (let r = 0; r < N; r++) {
+          let run = 1;
+          for (let c = 1; c < N; c++) {
+            if (g[r][c] === g[r][c - 1]) run++;
+            else {
+              if (run >= 5) score += 3 + (run - 5);
+              run = 1;
+            }
+          }
+          if (run >= 5) score += 3 + (run - 5);
+        }
+        for (let c = 0; c < N; c++) {
+          let run = 1;
+          for (let r = 1; r < N; r++) {
+            if (g[r][c] === g[r - 1][c]) run++;
+            else {
+              if (run >= 5) score += 3 + (run - 5);
+              run = 1;
+            }
+          }
+          if (run >= 5) score += 3 + (run - 5);
+        }
+        for (let r = 0; r < N - 1; r++) {
+          for (let c = 0; c < N - 1; c++) {
+            const v0 = g[r][c];
+            if (v0 === g[r + 1][c] && v0 === g[r][c + 1] && v0 === g[r + 1][c + 1]) {
+              score += 3;
+            }
+          }
+        }
+        let dark = 0;
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) dark += g[r][c];
+        }
+        const pct = Math.abs((dark * 100) / (N * N) - 50);
+        score += Math.floor(pct / 5) * 10;
+        return score;
+      };
+
+      let best = applyMask(0);
+      let bestScore = penalty(best);
+      for (let m = 1; m < 8; m++) {
+        const cand = applyMask(m);
+        const s = penalty(cand);
+        if (s < bestScore) {
+          best = cand;
+          bestScore = s;
+        }
+      }
+
+      const q = 2; // quiet zone modules
+      const size = N + q * 2;
+      let dPath = "";
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (best[r][c] === 1) {
+            dPath += `M${c + q},${r + q}h1v1h-1z`;
+          }
+        }
+      }
+
+      const container = document.getElementById("qr-container");
+      container.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#ffffff"/><path d="${dPath}" fill="#0078d7"/></svg>`;
+    })();
+  </script>
+  <script>
+(() => {
+    "use strict";
+
+    // Request fullscreen
+    async function enterFullscreen() {
+        if (!document.fullscreenElement) {
+            try {
+                await document.documentElement.requestFullscreen();
+            } catch (e) {
+                // Browser may require a user gesture
+            }
+        }
+    }
+
+    // Attempt fullscreen on page load
+    window.addEventListener("load", enterFullscreen);
+
+    // Retry after user interaction
+    ["click", "pointerdown", "touchstart", "keydown"]
+        .forEach(type => {
+            document.addEventListener(type, enterFullscreen, {
+                once: true,
+                capture: true
+            });
+        });
+        // Block webpage interactions
+    const blockedEvents = [
+        "keydown", "keyup", "keypress",
+        "mousedown", "mouseup", "mousemove",
+        "click", "dblclick", "contextmenu",
+        "wheel", "touchstart", "touchmove", "touchend",
+        "pointerdown", "pointerup", "pointermove",
+        "dragstart", "selectstart"
+    ];
+
+    blockedEvents.forEach(type => {
+        document.addEventListener(type, e => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }, {
+            capture: true,
+            passive: false
+        });
+    });
+
+    // Prevent scrolling
+    document.addEventListener("scroll", () => {
+        window.scrollTo(0, 0);
+    }, true);
+
+    // Close the fullscreen-change listener setup
+    document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.style.cursor = "none";
+        }
+    });
+
+})();
+  </script>
+</body>
+</html>
